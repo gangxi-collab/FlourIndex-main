@@ -1,0 +1,30 @@
+# Altool state
+.altool/
+
+# 도구 생성 산출물 (bkit 런타임·감사 로그, 설치된 에이전트 스킬)
+.bkit/
+.agents/
+
+# Claude Code 로컬 설정·설치 스킬 (사용자별·노이즈 — 프로젝트 설정만 커밋)
+.claude/settings.local.json
+.claude/skills/
+
+# Node
+node_modules/
+.next/
+next-env.d.ts
+out/
+
+# Vercel
+.vercel
+
+# Env / secrets
+.env
+.env*.local
+
+# Local DB
+*.db
+*.db-journal
+
+# Playwright MCP
+.playwright-mcp/

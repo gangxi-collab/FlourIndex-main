@@ -1,0 +1,72 @@
+// 밀가루지수 예측 시스템 — Prisma 스키마
+// DB 결정: NeonDB(PostgreSQL) — ADR-002 (헌법 제12조·제18조). 자격증명은 .env로만 관리(제11조).
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // 풀러 — 런타임 쿼리
+  directUrl = env("DIRECT_URL") // 직결 — 마이그레이션
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+/// 분석가 계정 (세션 로그인용)
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String // scrypt 형식: "salt:hash" (16진수)
+  createdAt    DateTime @default(now())
+}
+
+/// 앵커 시계열 관측치 — 2022~2024 월별 (시드)
+model Observation {
+  id       Int    @id @default(autoincrement())
+  seriesId String // "flour_index" | "wheat_import_cnf" | "fx_krw_usd"
+  obsDate  String // "YYYY-MM"
+  value    Float
+  source   String @default("SEED") // SEED | ECOS | KOSIS | CUSTOMS | EXCEL
+
+  @@unique([seriesId, obsDate])
+}
+
+/// 수집 1회 실행 — 외부 연결 계보의 run 단위 (설계서 §08·§09)
+model IngestionRun {
+  id         String    @id @default(cuid())
+  trigger    String // "manual" | "schedule" | "retry" | "upload"
+  ok         Boolean   @default(false)
+  summary    String    @default("") // 시리즈별 상태 JSON
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+
+  @@index([startedAt])
+}
+
+/// 수집 스케줄 설정 (단일 행, id=1) — 자동수집 주기·시각을 사용자가 지정 (KST 기준)
+model Schedule {
+  id             Int      @id @default(1)
+  enabled        Boolean  @default(false)
+  frequency      String   @default("weekly") // "daily" | "weekly" | "monthly"
+  dayOfWeek      Int      @default(5) // 0=일 ~ 6=토 (weekly)
+  dayOfMonth     Int      @default(1) // 1~28 (monthly)
+  hour           Int      @default(18)
+  minute         Int      @default(0)
+  lookbackMonths Int      @default(24)
+  updatedAt      DateTime @updatedAt
+}
+
+/// 적재 계보 — "이 숫자가 언제 어디서 들어왔고 무엇을 덮어썼는가" (감사 추적)
+model IngestionAudit {
+  id        Int      @id @default(autoincrement())
+  runId     String
+  seriesId  String
+  obsDate   String // "YYYY-MM"
+  value     Float
+  prevValue Float? // 덮어쓴 이전값 (신규면 null)
+  source    String // ECOS | KOSIS | CUSTOMS | EXCEL
+  unit      String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([runId])
+  @@index([seriesId, obsDate])
+}
